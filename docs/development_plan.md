@@ -14,10 +14,11 @@ The goal of this project is to build a unified logging database server where dif
 
 ---
 
-## Phase 1: Workspace Setup & Infrastructure Blueprint
+## Phase 1: Workspace Setup & Infrastructure Blueprint ✅
 **Target:** The workspace has the correct directory structure, configuration files, and basic execution scripts ready for development.
+**Status: COMPLETE**
 
-1. **Folder Structure:** Create the project structure:
+1. ✅ **Folder Structure:** Created the project structure:
    ```
    logserver/
    ├── src/
@@ -26,14 +27,16 @@ The goal of this project is to build a unified logging database server where dif
    │       ├── main.py         # FastAPI app entry point
    │       ├── models.py       # SQLAlchemy models
    │       ├── schemas.py      # Pydantic request/response schemas
+   │       ├── config.py       # Pydantic-settings based configuration
    │       ├── database.py     # Async DB connection & session
    │       └── routes/
+   │           ├── __init__.py
    │           ├── logs.py     # POST /logs, POST /logs/batch, GET /logs
    │           └── health.py   # GET /health
    ├── migrations/             # Alembic migrations directory
    ├── clients/
-   │   ├── python/             # Reusable Python logging handler
-   │   └── javascript/         # Reusable JavaScript logging transport
+   │   ├── python/             # Reusable Python logging handler (empty)
+   │   └── javascript/         # Reusable JavaScript logging transport (empty)
    ├── tests/
    ├── scripts/
    ├── docs/
@@ -42,25 +45,32 @@ The goal of this project is to build a unified logging database server where dif
    ├── Dockerfile
    └── .env
    ```
-2. **`pyproject.toml`:** Define project metadata and dependencies:
-   - **Runtime:** FastAPI, Uvicorn, SQLAlchemy (async), asyncpg, Alembic.
-   - **Dev/Test:** Pytest, pytest-asyncio, testcontainers, httpx (for async test client).
-3. **`.env` File:** Create environment configuration with sensible defaults:
-   - `POSTGRES_HOST`, `POSTGRES_PORT=5433`, `POSTGRES_DB`, `POSTGRES_USER`, `POSTGRES_PASSWORD`.
-   - `FASTAPI_PORT=8089`.
-4. **Basic Docker Configuration:** Draft the initial `docker-compose.yml`:
-   - **PostgreSQL service:** Using port `5433:5432`, with a **named volume** for data persistence.
-   - **FastAPI service:** Using port `8089:8089`, depends on PostgreSQL.
-   - Both services should read configuration from `.env`.
-5. **Startup Script:** Create `scripts/startup.sh` that creates the venv, installs dependencies from `pyproject.toml`, and optionally starts docker-compose.
+   > **Note:** An extra `config.py` module was added (using `pydantic-settings`) for centralized configuration management. This was not in the original plan but is standard practice.
+2. ✅ **`pyproject.toml`:** Defined project metadata and dependencies:
+   - **Runtime:** FastAPI 0.129.1, Uvicorn 0.41.0, SQLAlchemy[asyncio] 2.0.46, asyncpg 0.31.0, Alembic 1.18.4, Pydantic 2.12.5, pydantic-settings 2.13.1.
+   - **Dev/Test:** Pytest 9.0.2, pytest-asyncio 1.3.0, testcontainers[postgres] 4.14.1, httpx 0.28.1.
+3. ✅ **`.env` File:** Created with all required defaults:
+   - `POSTGRES_HOST=postgres`, `POSTGRES_PORT=5433`, `POSTGRES_DB=logserver`, `POSTGRES_USER=postgres`, `POSTGRES_PASSWORD=postgres`, `FASTAPI_PORT=8089`.
+4. ✅ **Docker Configuration:**
+   - **`docker-compose.yml`:** PostgreSQL service on port `5433:5432` with named volume `postgres_data`, healthcheck. FastAPI API service on port `8089`, depends on PostgreSQL with `service_healthy` condition. Runs Alembic migrations on startup before serving.
+   - **`Dockerfile`:** Based on `python:3.11-slim`, installs dependencies from `pyproject.toml`, copies source and migrations.
+5. ✅ **Startup Script:** `scripts/startup.sh` creates venv, installs dependencies, optionally starts docker-compose, and runs Phase 1–3 sanity tests.
+
+**Tests (5 tests):**
+- `test_directory_structure` — verifies all expected directories exist.
+- `test_required_files` — verifies all expected source/config files exist.
+- `test_env_file_contents` — verifies `.env` contains all required keys.
+- `test_pyproject_toml_dependencies` — verifies runtime and dev/test deps are listed.
+- `test_docker_compose_postgres_running` — validates docker-compose config.
 
 ---
 
-## Phase 2: Database Schema & Alembic Migrations
+## Phase 2: Database Schema & Alembic Migrations ✅
 **Target:** A running PostgreSQL database with the logs table created via Alembic migration, verifiable via a connection query.
+**Status: COMPLETE**
 
-1. **Alembic Initialization:** Initialize Alembic within the project, configured to use the async SQLAlchemy engine.
-2. **SQLAlchemy Model:** Define the `Log` model in `src/logserver/models.py`:
+1. ✅ **Alembic Initialization:** Alembic configured with async SQLAlchemy engine in `migrations/env.py`. Configuration file at `alembic.ini`.
+2. ✅ **SQLAlchemy Model:** `Log` model defined in `src/logserver/models.py`:
    ```sql
    -- Resulting table structure:
    CREATE TYPE log_severity AS ENUM ('DEBUG', 'INFO', 'WARNING', 'ERROR', 'CRITICAL');
@@ -79,61 +89,83 @@ The goal of this project is to build a unified logging database server where dif
        metadata          JSONB
    );
    ```
-3. **Indexes (in the same migration):**
-   - `(project, client_timestamp DESC)` — primary agent query pattern.
-   - `(session_id, client_timestamp DESC)` — session-based retrieval.
-   - `(project, severity, client_timestamp DESC)` — filtered by severity.
-   - `GIN (metadata)` — for JSONB queries.
-4. **Initial Migration:** Generate and apply the first Alembic migration that creates the `log_severity` enum and the `logs` table with indexes.
-5. **Docker Integration:** Update `docker-compose.yml` so the FastAPI service runs Alembic migrations on startup (before serving requests).
-6. **Database Sanity Test:** Implement a test using `testcontainers-python` to verify:
+   > **Note:** The model uses `metadata_` as the Python attribute name (mapped to `metadata` column) to avoid conflict with SQLAlchemy's reserved `metadata` attribute.
+3. ✅ **Indexes (in the same migration):**
+   - `ix_logs_project_time` — `(project, client_timestamp DESC)`
+   - `ix_logs_session_time` — `(session_id, client_timestamp DESC)`
+   - `ix_logs_project_sev_time` — `(project, severity, client_timestamp DESC)`
+   - `ix_logs_metadata_gin` — GIN index on `metadata` for JSONB queries.
+4. ✅ **Initial Migration:** `migrations/versions/8aeb9774241d_initial_schema.py` creates the `log_severity` enum and `logs` table with all indexes.
+5. ✅ **Docker Integration:** `docker-compose.yml` runs `alembic upgrade head` before `uvicorn` in the API service command.
+6. ✅ **Database Sanity Tests:** Using `testcontainers-python` to verify:
    - PostgreSQL container launches successfully.
    - The migration applies without errors.
-   - The `logs` table and indexes exist.
+   - The `logs` table and all 5 indexes exist.
+
+**Tests (3 tests):**
+- `test_database_migrations_and_schema` — runs migration, checks table + indexes.
+- `test_log_severity_enum_exists` — verifies `log_severity` ENUM type and its labels in PostgreSQL.
+- `test_logs_table_column_structure` — verifies all columns, types, nullability, defaults, ENUM usage, JSONB type, and TIMESTAMPTZ.
 
 ---
 
-## Phase 3: Log Ingestion Server (FastAPI) & Test Suite
+## Phase 3: Log Ingestion Server (FastAPI) & Test Suite ✅
 **Target:** The FastAPI server runs with fully async endpoints, accepts valid HTTP requests, and writes log entries into PostgreSQL. Comprehensive test suite passes.
+**Status: COMPLETE**
 
-1. **Async Database Connection:** Configure `asyncpg` via SQLAlchemy's async engine with a connection pool in `src/logserver/database.py`.
-2. **Pydantic Schemas (`src/logserver/schemas.py`):**
-   - `LogEntry` — request model for a single log with field validation:
-     - `severity` constrained to the ENUM values.
-     - `log_message` max length enforced.
-     - `stack_trace` max length enforced.
+1. ✅ **Async Database Connection:** Configured `asyncpg` via SQLAlchemy's async engine with `async_sessionmaker` in `src/logserver/database.py`. Configuration driven by `src/logserver/config.py` (pydantic-settings).
+2. ✅ **Pydantic Schemas (`src/logserver/schemas.py`):**
+   - `LogEntry` — request model with field validation:
+     - `severity` constrained to ENUM values (defaults to `INFO`).
+     - `log_message` max length 10,000.
+     - `stack_trace` max length 20,000.
+     - `project` / `session_id` max length 128.
      - `client_timestamp` as ISO 8601 datetime.
      - `metadata` as optional `dict[str, Any]`.
    - `LogEntryBatch` — wrapper accepting a list of `LogEntry` items.
-   - `LogQueryParams` — query parameters for the GET endpoint (filters for `project`, `session_id`, `severity`, time range, pagination).
-   - `LogResponse` — response model for returning log entries.
-3. **API Endpoints (`src/logserver/routes/`):**
-   - `POST /logs` — accepts a single JSON log payload, performs async database insert, sets `received_at` server-side.
-   - `POST /logs/batch` — accepts an array of log entries in a single request, performs bulk async insert.
-   - `GET /logs` — query endpoint with filters for `project`, `session_id`, `severity`, time range, with pagination (limit/offset). Returns log entries as JSON.
-   - `GET /health` — returns server status and database connectivity check. Used by Docker health checks and client libraries.
-4. **Error Handling:**
-   - Return `503 Service Unavailable` when the database is unreachable.
-   - Return `422 Unprocessable Entity` for validation failures (FastAPI default).
-   - Return `400 Bad Request` for malformed payloads.
-5. **OpenAPI Documentation:** Ensure FastAPI's auto-generated `/docs` (Swagger UI) is enabled and serves as the language-agnostic API contract.
-6. **Test Suite (using `testcontainers-python`):**
-   - **Unit tests:** Pydantic schema validation (valid & invalid payloads, edge cases like missing fields, wrong types, oversized messages).
-   - **Integration tests:** Spin up a real PostgreSQL container, apply migrations, test all endpoints (`POST /logs`, `POST /logs/batch`, `GET /logs`, `GET /health`) against it.
-   - **Edge case tests:** Concurrent writes, batch with mixed valid/invalid entries, querying empty tables, pagination boundaries.
+   - `LogQueryParams` — query parameters for GET endpoint (filters for `project`, `session_id`, `severity`, time range `since`/`until`, pagination `limit`/`offset`).
+   - `LogResponse` — response model extending `LogEntry` with `id` and `received_at`, using `from_attributes=True`.
+3. ✅ **API Endpoints (`src/logserver/routes/`):**
+   - `POST /logs` — accepts a single JSON log payload, async insert, sets `received_at` server-side. Returns 201.
+   - `POST /logs/batch` — accepts `{"entries": [...]}`, bulk async insert. Returns 201.
+   - `GET /logs` — query endpoint with filters for `project`, `session_id`, `severity`, `since`, `until`, `limit`, `offset`. Returns results ordered by `client_timestamp DESC`.
+   - `GET /health` — returns `{"status": "ok", "database": "connected"}` with DB ping.
+   > **Bug fix applied:** `since`/`until` parameters are now parsed from ISO 8601 strings to `datetime` objects before comparing against the `TIMESTAMPTZ` column (asyncpg requires typed comparisons). Also handles URL-decoding of `+` to space in timezone offsets.
+4. ✅ **Error Handling:**
+   - Returns `503 Service Unavailable` when `OperationalError` is raised (DB unreachable).
+   - Returns `422 Unprocessable Entity` for validation failures (FastAPI default via Pydantic).
+   - Returns `500 Internal Server Error` for unexpected exceptions.
+   > **Note:** The plan originally called for `400 Bad Request` for malformed payloads. FastAPI maps all Pydantic validation failures to 422, not 400. This is consistent with the OpenAPI spec and is the standard FastAPI behavior.
+5. ✅ **OpenAPI Documentation:** FastAPI's auto-generated `/docs` (Swagger UI) is enabled.
+6. ✅ **Test Suite (using `testcontainers-python`):**
+   - **Unit tests (18 tests):** Pydantic schema validation — valid minimal/full payloads, missing required fields (`project`, `session_id`, `client_timestamp`, `log_message`), invalid severity, max length enforcement (`log_message`, `stack_trace`, `project`, `session_id`), invalid timestamp, default severity, batch schema, query params defaults and bounds.
+   - **Integration tests (4 tests):** Health check, single log creation, batch log creation, log retrieval with project filter.
+   - **Error handling tests (8 tests):** Missing required field → 422, invalid severity → 422, invalid timestamp → 422, oversized log_message → 422, oversized stack_trace → 422, empty body → 422, batch with invalid entry → 422, DB unreachable → 503.
+   - **Filter & pagination tests (9 tests):** Filter by `session_id`, `severity`, `since`, `until`, time range, combined filters, `limit`, `offset`, offset beyond results.
+   - **Edge case tests (6 tests):** Empty table query, sequential concurrent writes (10 sequential POSTs), stack trace storage, complex nested JSONB metadata, minimal payload (only required fields), descending timestamp ordering.
+
+**Tests (45 total):**
+- 18 Pydantic unit tests (no DB required)
+- 4 endpoint integration tests
+- 8 error handling tests
+- 9 filter & pagination tests
+- 6 edge case tests
 
 ---
 
-## Phase 4: Client Libraries & End-to-End Validation
+## Phase 4: Client Libraries & End-to-End Validation ✅
 **Target:** Reusable Python and JavaScript client libraries that any project can integrate, plus an automated E2E test to validate the entire stack.
+**Status: COMPLETE**
 
-1. **Python Client Library (`clients/python/`):**
-   - Implement a `LogServerHandler` class that extends Python's `logging.Handler`.
-   - **Dual output:** Forwards logs to both the console (stderr/stdout) and the FastAPI server via HTTP POST.
-   - **Fire-and-forget:** Uses a background thread with a queue to send logs asynchronously, never blocking the host application.
-   - **Graceful degradation:** If the log server is unreachable, catch all exceptions, emit a one-time warning to stderr, and continue logging to console only.
-   - **Batch support:** Accumulates log entries and sends them in batches via `POST /logs/batch` at configurable intervals or buffer sizes.
-   - **Configuration:** `url`, `project`, `session_id` (auto-generated if not provided), `program_version`, `min_level`, `batch_size`, `flush_interval`.
+1. ✅ **Python Client Library (`clients/python/logserver_client/`):**
+   - `LogServerHandler` class extending Python's `logging.Handler`.
+   - **Dual output:** Forwards logs to both the console (stderr via `StreamHandler`) and the FastAPI server via HTTP POST.
+   - **Fire-and-forget:** Uses a background daemon thread with a `queue.Queue` — never blocks the host application.
+   - **Graceful degradation:** If the log server is unreachable, catches all exceptions, emits a one-time warning to stderr, and continues logging to console only.
+   - **Batch support:** Accumulates entries and flushes via `POST /logs/batch` when `batch_size` is reached OR every `flush_interval` seconds.
+   - **Configuration:** `url`, `project`, `session_id` (auto-generated UUID4 if not provided), `program_version`, `component`, `min_level`, `batch_size` (default 50), `flush_interval` (default 5.0s), `console_format`.
+   - **Features:** Automatic stack trace extraction from `exc_info`, per-record component override via `extra={"component": ...}`, metadata dict via `extra={"metadata": ...}`.
+   - Uses only stdlib (`urllib.request`) for HTTP — no external dependencies beyond the standard library.
    - **Usage example:**
      ```python
      import logging
@@ -148,12 +180,15 @@ The goal of this project is to build a unified logging database server where dif
      logging.info("Application started")
      ```
 
-2. **JavaScript Client Library (`clients/javascript/`):**
-   - Implement a `LogServerTransport` module (ESM + CommonJS).
-   - **Dual output:** Wraps `console.log/warn/error` and also sends logs to the server.
-   - **Fire-and-forget:** Uses non-awaited `fetch` calls, never blocking the host application.
-   - **Graceful degradation:** Same principles — catch errors, one-time warning, fall back to console-only.
-   - **Batch support:** Accumulates entries and flushes at configurable intervals.
+2. ✅ **JavaScript Client Library (`clients/javascript/`):**
+   - `createLogger()` factory function exported from `index.mjs` (ESM) with `index.cjs` CommonJS wrapper.
+   - **Dual output:** Logs to `console.debug/info/warn/error` AND sends to the server via `fetch`.
+   - **Fire-and-forget:** Uses non-blocking `fetch` — never blocks the host application.
+   - **Graceful degradation:** Catches fetch errors, emits a one-time warning to `console.error`, falls back to console-only.
+   - **Batch support:** Accumulates entries in a buffer and flushes at `batchSize` (default 50) or every `flushInterval` ms (default 5000).
+   - **Configuration:** `url`, `project`, `sessionId` (auto-generated UUID), `programVersion`, `component`, `batchSize`, `flushInterval`.
+   - Methods: `debug()`, `info()`, `warn()`, `error()`, `critical()`, `flush()`, `close()`.
+   - `package.json` with dual ESM/CJS exports.
    - **Usage example:**
      ```javascript
      import { createLogger } from 'logserver-client';
@@ -167,19 +202,33 @@ The goal of this project is to build a unified logging database server where dif
      logger.info('Application started');
      ```
 
-3. **Sample Scripts:** Create `samples/python_demo.py` and `samples/js_demo.js` that demonstrate the client libraries in action (simple programs that emit various log levels).
+3. ✅ **Sample Scripts:**
+   - `samples/python_demo.py` — demonstrates the Python client with all severity levels, exception logging, and custom metadata.
+   - `samples/js_demo.js` — demonstrates the JavaScript client with all severity levels and metadata.
+   - Both accept `--url URL` argument for flexible deployment.
 
-4. **Automated End-to-End Test (`tests/test_e2e.py`):**
-   - Start the `docker-compose` stack.
-   - Wait for readiness via `GET /health`.
-   - Run the Python and JavaScript sample scripts.
-   - Query the database (via `GET /logs`) to assert logs from both clients are present with correct fields.
-   - Tear down the stack.
+4. ✅ **Automated End-to-End Tests:**
+   - `tests/test_phase4.py` (25 tests, testcontainers-based):
+     - 9 Python LogServerHandler unit tests (no server: defaults, session_id, field mapping, component override, exception stack trace, metadata, console output, graceful degradation)
+     - 2 Python client integration tests (batch accumulation, sends-correct-payloads via mini HTTP server)
+     - 1 E2E roundtrip test (LogServerHandler → collector → ASGI app → PostgreSQL → GET /logs verification)
+     - 9 JavaScript client structure tests (package.json, ESM/CJS files, exports, dual output, graceful degradation, batch support, Node syntax check)
+     - 4 sample script validation tests (existence, syntax for both Python and JavaScript)
+   - `tests/test_e2e.py` (docker-compose E2E): Starts the full stack, runs both sample scripts, verifies logs from Python and JS clients appear in the database.
+
+**Tests (25 testcontainers tests + 4 docker-compose E2E tests):**
+- 9 LogServerHandler unit tests
+- 2 client integration tests
+- 1 E2E roundtrip test
+- 9 JavaScript client structure tests
+- 4 sample script validation tests
+- 4 docker-compose end-to-end tests (requires Docker)
 
 ---
 
 ## Phase 5: Cleanup Tooling, Agent Documentation & Deployment
 **Target:** The system is fully documented, has log cleanup tools, and is verified to deploy cleanly on Linux Mint.
+**Status: NOT STARTED**
 
 1. **Cleanup Tooling:**
    - **REST endpoint:** `DELETE /logs` with query parameters `project`, `before` (ISO 8601 datetime), and `session_id` for targeted cleanup.
