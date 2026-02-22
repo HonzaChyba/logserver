@@ -63,6 +63,36 @@ def test_env_file_contents():
     for key in required_keys:
         assert f"{key}=" in content, f"Missing {key} in .env file"
 
+def test_pyproject_toml_dependencies():
+    """Verify pyproject.toml contains all required runtime and dev/test dependencies."""
+    import tomllib
+
+    pyproject_path = PROJECT_ROOT / "pyproject.toml"
+    with open(pyproject_path, "rb") as f:
+        config = tomllib.load(f)
+
+    # Extract dependency base names (lowercase, strip version specifiers)
+    def base_names(deps):
+        names = []
+        for d in deps:
+            name = d.split("[")[0].split(">")[0].split("<")[0].split("=")[0].split("~")[0].split("!")[0].strip().lower()
+            names.append(name)
+        return names
+
+    # Runtime dependencies
+    runtime_deps = base_names(config.get("project", {}).get("dependencies", []))
+    required_runtime = ["fastapi", "uvicorn", "sqlalchemy", "asyncpg", "alembic"]
+    for dep in required_runtime:
+        assert dep in runtime_deps, f"Missing runtime dependency in pyproject.toml: {dep}"
+
+    # Dev/test dependencies
+    dev_deps = base_names(
+        config.get("project", {}).get("optional-dependencies", {}).get("dev", [])
+    )
+    required_dev = ["pytest", "pytest-asyncio", "testcontainers", "httpx"]
+    for dep in required_dev:
+        assert dep in dev_deps, f"Missing dev/test dependency in pyproject.toml: {dep}"
+
 def test_docker_compose_postgres_running():
     """Verify that docker-compose has correctly configured the postgres container."""
     import subprocess

@@ -11,8 +11,8 @@ RUN pip install --no-cache-dir build && \
     pip install --no-cache-dir .
 
 COPY src/ src/
-# COPY migrations/ migrations/
-# COPY alembic.ini .
+COPY migrations/ migrations/
+COPY alembic.ini .
 
 # The command to run the application
 CMD uvicorn src.logserver.main:app --host 0.0.0.0 --port ${FASTAPI_PORT:-8089}

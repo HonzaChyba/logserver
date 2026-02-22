@@ -20,7 +20,7 @@ else
     echo "Docker Compose not found. Please start the containers manually."
 fi
 
-echo "Running Phase 1 and 2 sanity checks..."
-pytest tests/test_phase1.py tests/test_phase2.py
+echo "Running Phase 1, 2, and 3 sanity checks..."
+pytest tests/test_phase1.py tests/test_phase2.py tests/test_phase3.py
 
 echo "Workspace setup and infrastructure blueprint is ready!"
