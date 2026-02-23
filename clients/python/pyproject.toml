@@ -1,0 +1,25 @@
+[build-system]
+requires = ["setuptools>=61.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "logserver-client"
+version = "0.1.0"
+description = "Python logging handler for the Unified Logging Server"
+requires-python = ">=3.7"
+license = {text = "MIT"}
+authors = [
+    {name = "LogServer Contributors"}
+]
+classifiers = [
+    "Programming Language :: Python :: 3",
+    "License :: OSI Approved :: MIT License",
+    "Operating System :: OS Independent",
+]
+dependencies = []
+
+[project.urls]
+"Homepage" = "https://github.com/organization/logserver"
+
+[tool.setuptools.packages.find]
+include = ["logserver_client*"]

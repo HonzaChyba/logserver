@@ -1,0 +1,7 @@
+pyproject.toml
+logserver_client/__init__.py
+logserver_client/handler.py
+logserver_client.egg-info/PKG-INFO
+logserver_client.egg-info/SOURCES.txt
+logserver_client.egg-info/dependency_links.txt
+logserver_client.egg-info/top_level.txt

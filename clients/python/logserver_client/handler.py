@@ -95,6 +95,8 @@ class LogServerHandler(logging.Handler):
         self._worker = threading.Thread(target=self._run, daemon=True)
         self._worker.start()
 
+        print(f"[logserver-client] Session started: {self.session_id}", file=sys.stderr)
+
         atexit.register(self.close)
 
     # ── logging.Handler interface ───────────────────────────────
@@ -125,6 +127,7 @@ class LogServerHandler(logging.Handler):
         # Sentinel to unblock the worker
         self._queue.put(None)
         self._worker.join(timeout=10)
+        print(f"[logserver-client] Session ended: {self.session_id}", file=sys.stderr)
         super().close()
 
     # ── Internal helpers ────────────────────────────────────────

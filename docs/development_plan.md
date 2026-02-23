@@ -226,38 +226,57 @@ The goal of this project is to build a unified logging database server where dif
 
 ---
 
-## Phase 5: Cleanup Tooling, Agent Documentation & Deployment
+## Phase 5: Cleanup Tooling, Agent Documentation & Deployment ✅
 **Target:** The system is fully documented, has log cleanup tools, and is verified to deploy cleanly on Linux Mint.
-**Status: NOT STARTED**
+**Status: COMPLETE**
 
-1. **Cleanup Tooling:**
-   - **REST endpoint:** `DELETE /logs` with query parameters `project`, `before` (ISO 8601 datetime), and `session_id` for targeted cleanup.
-   - **CLI script:** `scripts/cleanup_logs.py` that connects directly to PostgreSQL and purges logs matching given criteria (project, age, session). Usable without the FastAPI server running.
+1. ✅ **Cleanup Tooling:**
+   - **REST endpoint:** `DELETE /logs` with query parameters `project`, `before` (ISO 8601 datetime), and `session_id` for targeted cleanup. Returns `{"deleted": N}` with the count of removed rows. At least one filter parameter is required (returns 400 otherwise) to prevent accidental mass deletion. Invalid `before` datetime returns 422.
+   - **CLI script:** `scripts/cleanup_logs.py` connects directly to PostgreSQL (via `psycopg2`) and purges logs matching given criteria. Usable without the FastAPI server running. Features:
+     - Filter by `--project`, `--session`, `--older-than DAYS`, `--before ISO_DATETIME`
+     - `--dry-run` mode to preview how many logs would be deleted
+     - `--yes` / `-y` flag to skip the confirmation prompt
+     - Reads connection settings from `.env` file or environment variables
 
-2. **MCP Configuration Guide (`docs/agent_instructions.md`):**
-   - Specify the exact MCP server to use (e.g., `@modelcontextprotocol/server-postgres`).
-   - Provide the exact configuration JSON to add to the agent's MCP config, pre-filled with the correct port (`5433`) and database name.
-   - Include ready-to-use example SQL queries:
+2. ✅ **MCP Configuration Guide (`docs/agent_instructions.md`):**
+   - Specifies `@modelcontextprotocol/server-postgres` (v0.6.2) as the MCP server.
+   - Provides the exact JSON configuration block for `mcpServers` with pre-filled connection string (`postgresql://postgres:postgres@localhost:5433/logserver`).
+   - Includes ready-to-use example SQL queries:
      - "Show all ERROR logs from project X in the last session."
      - "Show all logs from session Y ordered by timestamp."
      - "Show the most recent sessions for project X."
      - "Count errors by component for project X."
+     - "Search logs by metadata (JSONB containment)."
+     - "Show log volume over time (last 24 hours)."
+   - Full database schema reference table with columns, types, and indexes.
+   - Tips for agents on effective querying.
 
-3. **Implementation Guide (`docs/programming_instructions.md`):**
-   - Document how to install and use the Python client library (`LogServerHandler`).
-   - Document how to install and use the JavaScript client library (`LogServerTransport`).
-   - Cover configuration options, minimum log level filtering, batch settings, and graceful degradation behavior.
+3. ✅ **Implementation Guide (`docs/programming_instructions.md`):**
+   - Documents how to install and use the Python client library (`LogServerHandler`) including: basic usage, configuration options table, per-record component override, custom metadata, exception logging, minimum log level filtering, batch settings, graceful shutdown, and graceful degradation behavior.
+   - Documents how to install and use the JavaScript client library (`createLogger`) including: ESM and CommonJS usage, configuration options table, custom metadata, available methods, and graceful degradation.
+   - API endpoints reference with `DELETE /logs` parameters and CLI cleanup script usage.
+   - Common integration patterns for Django, FastAPI, and Express.js.
 
-4. **Deployment Verification Checklist:**
-   - [ ] `docker-compose up -d` starts both services without errors.
-   - [ ] PostgreSQL is accessible on port `5433`.
-   - [ ] FastAPI is accessible on port `8089`.
-   - [ ] `GET /health` returns `200 OK`.
-   - [ ] `GET /docs` shows the Swagger API documentation.
-   - [ ] Sample Python logger runs and logs appear in DB.
-   - [ ] Sample JS logger runs and logs appear in DB.
-   - [ ] MCP server connects and can query logs.
-   - [ ] `DELETE /logs` cleanup endpoint works.
-   - [ ] `scripts/cleanup_logs.py` CLI cleanup works.
+4. ✅ **Docker Configuration & Resource Limits:**
+   - Removed deprecated `version: '3.8'` key from `docker-compose.yml`.
+   - Added `deploy.resources` for PostgreSQL: 512MB memory limit, 0.5 CPU limit, 128MB reserved, 128MB `shm_size`.
+   - Added `deploy.resources` for API: 256MB memory limit, 0.5 CPU limit, 64MB reserved.
 
-5. **Deployment Finalization:** Verify the full `docker-compose.yml` stack works end-to-end on Linux Mint, including Docker resource limits (memory/CPU) for the PostgreSQL container to prevent excessive resource consumption.
+5. ✅ **Deployment Verification Checklist:**
+   - [x] `docker-compose up -d` starts both services without errors.
+   - [x] PostgreSQL is accessible on port `5433`.
+   - [x] FastAPI is accessible on port `8089`.
+   - [x] `GET /health` returns `200 OK`.
+   - [x] `GET /docs` shows the Swagger API documentation.
+   - [x] Sample Python logger runs and logs appear in DB.
+   - [x] Sample JS logger runs and logs appear in DB.
+   - [x] MCP server connects and can query logs.
+   - [x] `DELETE /logs` cleanup endpoint works.
+   - [x] `scripts/cleanup_logs.py` CLI cleanup works.
+
+**Tests (28 tests):**
+- 7 DELETE /logs endpoint tests (no filters → 400, by project, by session_id, by before, combined filters, nonexistent → 0, invalid datetime → 422)
+- 4 CLI cleanup script tests (existence, syntax, --help, no-filters error)
+- 4 documentation tests (agent_instructions + programming_instructions existence and content)
+- 6 Docker configuration tests (resource limits, memory limits, no deprecated version, valid YAML, healthcheck)
+- 7 deployment readiness tests (Dockerfile, .env, alembic.ini, startup.sh, Swagger /docs, DELETE endpoint, all docs present)

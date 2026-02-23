@@ -1,7 +1,8 @@
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy import select, exc
+from sqlalchemy import select, delete, exc, func
 import typing
+import datetime
 
 from .. import schemas, models
 from ..database import get_db
@@ -99,11 +100,9 @@ async def get_logs(
         if severity:
             query = query.where(models.Log.severity == severity)
         if since:
-            import datetime
             since_dt = datetime.datetime.fromisoformat(since.replace(" ", "+"))
             query = query.where(models.Log.client_timestamp >= since_dt)
         if until:
-            import datetime
             until_dt = datetime.datetime.fromisoformat(until.replace(" ", "+"))
             query = query.where(models.Log.client_timestamp <= until_dt)
             
@@ -118,4 +117,47 @@ async def get_logs(
     except exc.OperationalError:
         raise HTTPException(status_code=503, detail="Database connection failed")
     except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+@router.delete("")
+async def delete_logs(
+    project: typing.Optional[str] = Query(None, description="Delete logs for this project"),
+    before: typing.Optional[str] = Query(None, description="Delete logs with client_timestamp before this ISO 8601 datetime"),
+    session_id: typing.Optional[str] = Query(None, description="Delete logs for this session"),
+    db: AsyncSession = Depends(get_db),
+):
+    """Delete logs matching the given filters.
+
+    At least one filter parameter must be provided to prevent accidental
+    deletion of all logs.
+    """
+    if not any([project, before, session_id]):
+        raise HTTPException(
+            status_code=400,
+            detail="At least one filter parameter (project, before, session_id) must be provided.",
+        )
+
+    try:
+        stmt = delete(models.Log)
+
+        if project:
+            stmt = stmt.where(models.Log.project == project)
+        if session_id:
+            stmt = stmt.where(models.Log.session_id == session_id)
+        if before:
+            before_dt = datetime.datetime.fromisoformat(before.replace(" ", "+"))
+            stmt = stmt.where(models.Log.client_timestamp < before_dt)
+
+        result = await db.execute(stmt)
+        await db.commit()
+        return {"deleted": result.rowcount}
+    except exc.OperationalError:
+        await db.rollback()
+        raise HTTPException(status_code=503, detail="Database connection failed")
+    except ValueError as e:
+        await db.rollback()
+        raise HTTPException(status_code=422, detail=f"Invalid datetime format: {e}")
+    except Exception as e:
+        await db.rollback()
         raise HTTPException(status_code=500, detail=str(e))

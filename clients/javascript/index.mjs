@@ -63,6 +63,7 @@ export function createLogger(options) {
     let warned = false;
     let closed = false;
     let timer = null;
+    console.log(`[logserver-client] Session started: ${sessionId}`);
 
     // ── Internal helpers ──────────────────────────────────────────
 
@@ -157,6 +158,7 @@ export function createLogger(options) {
             clearTimeout(timer);
             timer = null;
         }
+        console.log(`[logserver-client] Session ended: ${sessionId}`);
     }
 
     return {
