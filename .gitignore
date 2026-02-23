@@ -5,7 +5,9 @@ __pycache__/
 venv/
 env/
 .venv/
-.env
+*.egg-info/
+build/
+dist/
 
 # Javascript
 node_modules/
@@ -14,13 +16,11 @@ npm-debug.log*
 
 # Docker
 .dockerignore
-!docker-compose.yml
-!Dockerfile
 
 # OS
 .DS_Store
 Thumbs.db
 
-# Project setup
+# Environment
 .env
 .pytest_cache/

@@ -104,7 +104,7 @@ def seed():
             elif i % 250 == 0:
                 logger.warning(f"Performance threshold reached on {component}", extra=extra)
             else:
-                logger.log(severity, f"Procesing message chunk {i} on {component}", extra=extra)
+                logger.log(severity, f"Processing message chunk {i} on {component}", extra=extra)
 
         if i > 0 and i % 10000 == 0:
             print(f"  ✅ Progress: {i}/{TOTAL_LOGS} logs queued...")

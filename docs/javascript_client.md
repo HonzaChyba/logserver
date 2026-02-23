@@ -8,10 +8,10 @@ The client natively supports installation via a Git path with `npm` (npm v8.x+):
 
 ```bash
 # Install via git subdirectory using npm
-npm install git+https://github.com/organization/logserver.git#path:clients/javascript
+npm install git+https://github.com/HonzaChyba/logserver.git#path:clients/javascript
 ```
 
-*Note: Replace `organization/logserver.git` with your remote repository URL. The `#path:clients/javascript` syntax requires modern npm versions.*
+*Note: The `#path:clients/javascript` syntax requires npm v8.x or later.*
 
 ## Basic Usage (ESM)
 

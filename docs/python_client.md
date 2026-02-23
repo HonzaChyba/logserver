@@ -8,10 +8,8 @@ You can install the client directly from this Git repository into your project u
 
 ```bash
 # Install via pip using the repository URL
-pip install git+https://github.com/organization/logserver.git#subdirectory=clients/python
+pip install git+https://github.com/HonzaChyba/logserver.git#subdirectory=clients/python
 ```
-
-*Note: Replace `organization/logserver.git` with your remote repository URL.*
 
 ## Basic Usage
 

@@ -19,7 +19,7 @@ classifiers = [
 dependencies = []
 
 [project.urls]
-"Homepage" = "https://github.com/organization/logserver"
+"Homepage" = "https://github.com/HonzaChyba/logserver"
 
 [tool.setuptools.packages.find]
 include = ["logserver_client*"]

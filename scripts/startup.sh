@@ -21,6 +21,6 @@ else
 fi
 
 echo "Running Phase 1, 2, and 3 sanity checks..."
-pytest tests/test_phase1.py tests/test_phase2.py tests/test_phase3.py
+pytest tests/test_structure.py tests/test_database.py tests/test_api.py
 
 echo "Workspace setup and infrastructure blueprint is ready!"
